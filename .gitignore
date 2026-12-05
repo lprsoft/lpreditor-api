@@ -1,0 +1,25 @@
+# Environnement virtuel Python
+venv/
+.venv/
+env/
+
+# Fichiers sensibles (Clé secrète JWT et configuration locale)
+.env
+*.env
+
+# Base de données locale et images uploadées
+*.db
+*.sqlite
+*.sqlite3
+images_utilisateurs/
+
+# Cache Python et fichiers compilés
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Éditeurs et système
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

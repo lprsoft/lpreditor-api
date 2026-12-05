@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LPReditor-engine — Galerie & Upload</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; background: #f4f6f8; color: #1f2937; }
+        .card { background: white; padding: 1.5rem; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 1.5rem; }
+        h1, h2 { margin-top: 0; }
+        input { padding: 0.6rem; border: 1px solid #d1d5db; border-radius: 6px; margin-right: 0.5rem; margin-bottom: 0.5rem; }
+        button { padding: 0.6rem 1.2rem; border: none; border-radius: 6px; background: #2563eb; color: white; cursor: pointer; font-weight: 600; }
+        button:hover { background: #1d4ed8; }
+        button.danger { background: #dc2626; padding: 0.4rem 0.8rem; font-size: 0.85rem; }
+        button.danger:hover { background: #b91c1c; }
+        button.secondary { background: #4b5563; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; margin-top: 1rem; }
+        .img-card { border: 1px solid #e5e7eb; border-radius: 8px; padding: 0.5rem; background: #fafafa; text-align: center; }
+        .img-card img { width: 100%; height: 160px; object-fit: cover; border-radius: 6px; }
+        .status { margin-top: 0.5rem; font-size: 0.9rem; font-weight: 500; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <h1>LPReditor-engine</h1>
+
+    <!-- Section Authentification -->
+    <div id="auth-section" class="card">
+        <h2>1. Connexion ou Inscription</h2>
+        <div>
+            <input type="text" id="username" placeholder="Nom d'utilisateur" required>
+            <input type="email" id="email" placeholder="Email (pour inscription)">
+            <input type="password" id="password" placeholder="Mot de passe" required>
+        </div>
+        <div style="margin-top: 0.5rem;">
+            <button onclick="login()">Se connecter</button>
+            <button class="secondary" onclick="register()">Créer un compte</button>
+        </div>
+        <div id="auth-status" class="status"></div>
+    </div>
+
+    <!-- Section Espace Utilisateur -->
+    <div id="app-section" class="hidden">
+        <div class="card" style="display: flex; justify-content: space-between; align-items: center;">
+            <span>Connecté avec succès (Jeton JWT actif)</span>
+            <button class="secondary" onclick="logout()">Se déconnecter</button>
+        </div>
+        <!-- Bandeau Statistiques -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+            <div class="card" style="margin-bottom: 0; text-align: center; border-top: 4px solid #2563eb;">
+                <p style="color: #6b7280; font-size: 0.9rem; margin: 0;">Total images</p>
+                <p id="stat-total-images" style="font-size: 2rem; font-weight: bold; margin: 0.3rem 0 0 0; color: #1f2937;">0</p>
+            </div>
+            <div class="card" style="margin-bottom: 0; text-align: center; border-top: 4px solid #16a34a;">
+                <p style="color: #6b7280; font-size: 0.9rem; margin: 0;">Total plaques identifiées</p>
+                <p id="stat-total-plates" style="font-size: 2rem; font-weight: bold; margin: 0.3rem 0 0 0; color: #16a34a;">0</p>
+            </div>
+            <div class="card" style="margin-bottom: 0; text-align: center; border-top: 4px solid #d97706;">
+                <p style="color: #6b7280; font-size: 0.9rem; margin: 0;">Plaques détectées aujourd'hui</p>
+                <p id="stat-plates-today" style="font-size: 2rem; font-weight: bold; margin: 0.3rem 0 0 0; color: #d97706;">0</p>
+            </div>
+        </div>
+
+        <!-- Upload d'image -->
+
+
+                <!-- Upload d'image -->
+                <div class="card">
+                    <h2>2. Envoyer une image (Traitement OpenCV)</h2>
+                    <input type="file" id="image-input" accept="image/*">
+                    <select id="filter-select" style="padding: 0.6rem; border: 1px solid #d1d5db; border-radius: 6px; margin-right: 0.5rem;">
+                        <option value="none">Aucun filtre (Original optimisé)</option>
+                        <option value="lpr">Détection Plaque & Texte (OpenCV + EasyOCR)</option>
+                        <option value="grayscale">Niveaux de gris</option>
+                        <option value="edges">Détection de contours (Canny)</option>
+                        <option value="clahe">Contraste renforcé (CLAHE)</option>
+                    </select>
+        
+                    <button onclick="uploadImage()">Envoyer & Traiter</button>
+                    <div id="upload-status" class="status"></div>
+                </div>
+
+        <!-- Galerie en direct -->
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                <h2 style="margin: 0;">3. Mes images enregistrées</h2>
+                <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+                    <input
+                        type="text"
+                        id="search-plate"
+                        placeholder="Rechercher une plaque..."
+                        oninput="triggerSearch()"
+                        style="width: 190px; margin: 0;"
+                    >
+                    <select id="tolerance-select" onchange="triggerSearch()" style="padding: 0.6rem; border: 1px solid #d1d5db; border-radius: 6px;">
+                        <option value="0">Exact (0 erreur)</option>
+                        <option value="1">Tolérance : 1 erreur</option>
+                        <option value="2" selected>Tolérance : 2 erreurs</option>
+                        <option value="3">Tolérance : 3 erreurs</option>
+                    </select>
+                    <input
+                        type="date"
+                        id="search-date"
+                        onchange="triggerSearch()"
+                        style="margin: 0;"
+                    >
+                    <button class="secondary" onclick="resetFilters()" style="padding: 0.6rem 0.9rem;">Effacer</button>
+                    <button onclick="exportCSV()" style="background: #16a34a;">Exporter CSV</button>
+                </div>
+            </div>
+            <div id="gallery" class="grid"></div>
+        </div>
+
+
+
+    </div>
+
+    <script>
+        let token = localStorage.getItem("jwt_token");
+        if (token) showApp();
+
+        function showApp() {
+            document.getElementById("auth-section").classList.add("hidden");
+            document.getElementById("app-section").classList.remove("hidden");
+            loadImages();
+            loadStats();
+        }
+
+        function logout() {
+            localStorage.removeItem("jwt_token");
+            token = null;
+            document.getElementById("auth-section").classList.remove("hidden");
+            document.getElementById("app-section").classList.add("hidden");
+        }
+
+        async function register() {
+            const username = document.getElementById("username").value;
+            const email = document.getElementById("email").value;
+            const password = document.getElementById("password").value;
+            const status = document.getElementById("auth-status");
+
+            const res = await fetch("/users/", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username, email, password })
+            });
+            const data = await res.json();
+            status.textContent = res.ok ? "Compte créé ! Tu peux maintenant te connecter." : (data.detail || "Erreur d'inscription");
+        }
+
+        async function login() {
+            const username = document.getElementById("username").value;
+            const password = document.getElementById("password").value;
+            const status = document.getElementById("auth-status");
+
+            const formData = new URLSearchParams();
+            formData.append("username", username);
+            formData.append("password", password);
+
+            const res = await fetch("/login/", {
+                method: "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                body: formData
+            });
+            const data = await res.json();
+
+            if (res.ok) {
+                token = data.access_token;
+                localStorage.setItem("jwt_token", token);
+                status.textContent = "";
+                showApp();
+            } else {
+                status.textContent = data.detail || "Échec de connexion";
+            }
+        }
+        async function uploadImage() {
+            const fileInput = document.getElementById("image-input");
+            const filterSelect = document.getElementById("filter-select");
+            const status = document.getElementById("upload-status");
+            if (!fileInput.files.length) return alert("Sélectionne une image d'abord.");
+
+            const formData = new FormData();
+            formData.append("file", fileInput.files[0]);
+            formData.append("filter_type", filterSelect.value);
+
+            status.style.color = "#2563eb";
+            status.textContent = "Traitement OpenCV en cours...";
+
+            try {
+                const res = await fetch("/users/me/upload-image/", {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${token}` },
+                    body: formData
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    status.style.color = "green";
+                    const ocrInfo = (data.detected_texts && data.detected_texts.length > 0)
+                        ? ` — Texte détecté : ${data.detected_texts.join(", ")}`
+                        : "";
+                    status.textContent = `Succès ! Image (${data.dimensions}) traitée${ocrInfo}.`;
+                    fileInput.value = "";
+                    loadImages();
+                    loadStats();
+                }
+                else {
+                    status.style.color = "red";
+                    status.textContent = JSON.stringify(data.detail || "Erreur lors de l'envoi");
+                    if (res.status === 401) logout();
+                }
+            } catch (err) {
+                status.style.color = "red";
+                status.textContent = "Erreur lors de l'upload : " + err.message;
+            }
+        }
+        
+        function triggerSearch() {
+            const query = document.getElementById("search-plate").value;
+            const tolerance = document.getElementById("tolerance-select").value;
+            const date = document.getElementById("search-date").value;
+            loadImages(query, tolerance, date);
+        }
+
+        function resetFilters() {
+            document.getElementById("search-plate").value = "";
+            document.getElementById("tolerance-select").value = "2";
+            document.getElementById("search-date").value = "";
+            loadImages();
+        }
+
+        async function loadImages(searchQuery = "", maxDistance = 2, searchDate = "") {
+            const gallery = document.getElementById("gallery");
+            const params = new URLSearchParams();
+
+            if (searchQuery.trim()) {
+                params.append("plate", searchQuery.trim());
+                params.append("max_distance", maxDistance);
+            }
+            if (searchDate) {
+                params.append("date", searchDate);
+            }
+
+            const queryString = params.toString();
+            const url = queryString ? `/users/me/images/?${queryString}` : "/users/me/images/";
+
+            const res = await fetch(url, {
+                headers: { "Authorization": `Bearer ${token}` }
+            });
+            
+            if (!res.ok) {
+                const err = await res.json();
+                alert("Erreur lors du chargement (" + res.status + ") : " + JSON.stringify(err.detail));
+                return logout();
+            }
+
+            const images = await res.json();
+            gallery.innerHTML = images.length === 0 ? "<p>Aucune image correspondante.</p>" : "";
+
+            images.forEach(img => {
+                const div = document.createElement("div");
+                div.className = "img-card";
+                const currentPlate = img.detected_plate || "";
+                const distInfo = searchQuery.trim()
+                    ? ` <span style="font-weight: normal; font-size: 0.8rem;">(écart : ${img.match_distance})</span>`
+                    : "";
+
+                const plateBadge = currentPlate
+                    ? `<p style="background: #dcfce7; color: #166534; padding: 0.25rem 0.5rem; border-radius: 4px; font-weight: bold; font-size: 0.9rem; margin: 0.4rem 0;">Plaque : ${currentPlate}${distInfo}</p>`
+                    : `<p style="color: #6b7280; font-size: 0.8rem; margin: 0.4rem 0;">Aucune plaque enregistrée</p>`;
+
+                const dateLabel = img.created_at
+                    ? `<p style="font-size: 0.78rem; color: #6b7280; margin: 0.2rem 0;">Capturée le : ${img.created_at}</p>`
+                    : "";
+
+                div.innerHTML = `
+                    <a href="${img.url}" target="_blank"><img src="${img.url}" alt="${img.filename}"></a>
+                    ${plateBadge}
+                    ${dateLabel}
+                    <p style="font-size: 0.8rem; color: #4b5563; word-break: break-all;">${img.filename}</p>
+                    <div style="display: flex; gap: 0.4rem; justify-content: center;">
+                        <button class="secondary" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;" onclick="editPlate(${img.id}, '${currentPlate.replace(/'/g, "\\'")}')">Modifier</button>
+                        <button class="danger" onclick="deleteImage(${img.id})">Supprimer</button>
+                    </div>
+                `;
+                gallery.appendChild(div);
+            });
+        }
+
+
+        async function editPlate(id, oldPlate) {
+            const newPlate = prompt("Saisis le numéro de plaque corrigé :", oldPlate);
+            if (newPlate === null) return; // L'utilisateur a annulé
+
+            const res = await fetch(`/users/me/images/${id}`, {
+                method: "PATCH",
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ detected_plate: newPlate })
+            });
+
+            if (res.ok) {
+                const currentSearch = document.getElementById("search-plate").value;
+                loadImages(currentSearch);
+                loadStats();
+            } else {
+                alert("Erreur lors de la modification de la plaque.");
+            }
+        }
+
+        async function deleteImage(id) {
+            const res = await fetch(`/users/me/images/${id}`, {
+                method: "DELETE",
+                headers: { "Authorization": `Bearer ${token}` }
+            });
+            if (res.ok) {loadImages();
+                loadStats();}
+
+        }
+        async function exportCSV() {
+            const res = await fetch("/users/me/images/export-csv/", {
+                headers: { "Authorization": `Bearer ${token}` }
+            });
+
+            if (!res.ok) {
+                alert("Erreur lors de l'export CSV.");
+                return;
+            }
+
+            const blob = await res.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `historique_plaques_${new Date().toISOString().slice(0, 10)}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.URL.revokeObjectURL(url);
+        }
+
+
+        async function exportCSV() {
+            const res = await fetch("/users/me/images/export-csv/", {
+                headers: { "Authorization": `Bearer ${token}` }
+            });
+
+            if (!res.ok) {
+                alert("Erreur lors de l'export CSV.");
+                return;
+            }
+
+            const blob = await res.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `historique_plaques_${new Date().toISOString().slice(0, 10)}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.URL.revokeObjectURL(url);
+        }
+        async function loadStats() {
+            const res = await fetch("/users/me/stats/", {
+                headers: { "Authorization": `Bearer ${token}` }
+            });
+            if (!res.ok) return;
+
+            const stats = await res.json();
+            document.getElementById("stat-total-images").textContent = stats.total_images;
+            document.getElementById("stat-total-plates").textContent = stats.total_plates;
+            document.getElementById("stat-plates-today").textContent = stats.plates_today;
+        }
+
+    </script>
+</body>
+</html>
